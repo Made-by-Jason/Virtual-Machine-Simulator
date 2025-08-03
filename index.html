@@ -1,0 +1,636 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudVM Manager - Virtual Infrastructure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        .header h1 {
+            color: #2d3748;
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            color: #718096;
+            font-size: 16px;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+        
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        .panel h2 {
+            color: #2d3748;
+            font-size: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .vm-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .vm-item {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .vm-item:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+        }
+        
+        .vm-item.active {
+            border-color: #48bb78;
+            background: #f0fff4;
+        }
+        
+        .vm-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .vm-name {
+            font-weight: 600;
+            color: #2d3748;
+        }
+        
+        .vm-status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .status-running {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+        
+        .status-stopped {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+        
+        .vm-specs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 14px;
+            color: #4a5568;
+        }
+        
+        .control-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .control-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .control-btn.danger {
+            background: linear-gradient(135deg, #fc8181 0%, #f56565 100%);
+        }
+        
+        .control-btn.success {
+            background: linear-gradient(135deg, #68d391 0%, #48bb78 100%);
+        }
+        
+        .network-topology {
+            grid-column: 1 / -1;
+        }
+        
+        .topology-canvas {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            height: 300px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .node {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .node:hover {
+            transform: scale(1.1);
+        }
+        
+        .node.vm {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            top: 50px;
+            left: 100px;
+        }
+        
+        .node.load-balancer {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            top: 50px;
+            left: 300px;
+        }
+        
+        .node.database {
+            background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%);
+            top: 150px;
+            left: 200px;
+        }
+        
+        .node.internet {
+            background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+            top: 50px;
+            left: 500px;
+        }
+        
+        .connection {
+            position: absolute;
+            height: 2px;
+            background: #a0aec0;
+            transform-origin: left center;
+        }
+        
+        .connection.active {
+            background: #48bb78;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        .metric-card {
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .metric-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 5px;
+        }
+        
+        .metric-label {
+            font-size: 12px;
+            color: #718096;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .terminal {
+            background: #1a202c;
+            border-radius: 10px;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            color: #68d391;
+            height: 200px;
+            overflow-y: auto;
+        }
+        
+        .terminal-line {
+            margin-bottom: 5px;
+        }
+        
+        .terminal-prompt {
+            color: #4299e1;
+        }
+        
+        .config-form {
+            display: grid;
+            gap: 15px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .form-group label {
+            font-weight: 500;
+            color: #2d3748;
+        }
+        
+        .form-group select,
+        .form-group input {
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group select:focus,
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .control-panel {
+                grid-template-columns: 1fr 1fr;
+            }
+            
+            .metrics {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌐 CloudVM Manager</h1>
+            <p>Virtual Machine Infrastructure Management Console</p>
+        </div>
+        
+        <div class="dashboard">
+            <div class="panel">
+                <h2>🖥️ Virtual Machines</h2>
+                <div class="vm-list" id="vmList">
+                    <div class="vm-item active" data-vm="web-server-01">
+                        <div class="vm-header">
+                            <span class="vm-name">web-server-01</span>
+                            <span class="vm-status status-running">Running</span>
+                        </div>
+                        <div class="vm-specs">
+                            <div>CPU: 4 cores</div>
+                            <div>RAM: 8GB</div>
+                            <div>Storage: 100GB SSD</div>
+                            <div>IP: 10.0.1.10</div>
+                        </div>
+                    </div>
+                    
+                    <div class="vm-item" data-vm="db-server-01">
+                        <div class="vm-header">
+                            <span class="vm-name">db-server-01</span>
+                            <span class="vm-status status-running">Running</span>
+                        </div>
+                        <div class="vm-specs">
+                            <div>CPU: 8 cores</div>
+                            <div>RAM: 16GB</div>
+                            <div>Storage: 500GB SSD</div>
+                            <div>IP: 10.0.1.20</div>
+                        </div>
+                    </div>
+                    
+                    <div class="vm-item" data-vm="backup-server">
+                        <div class="vm-header">
+                            <span class="vm-name">backup-server</span>
+                            <span class="vm-status status-stopped">Stopped</span>
+                        </div>
+                        <div class="vm-specs">
+                            <div>CPU: 2 cores</div>
+                            <div>RAM: 4GB</div>
+                            <div>Storage: 1TB HDD</div>
+                            <div>IP: 10.0.1.30</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>⚙️ VM Controls</h2>
+                <div class="control-panel">
+                    <button class="control-btn success" onclick="startVM()">▶️ Start</button>
+                    <button class="control-btn" onclick="restartVM()">🔄 Restart</button>
+                    <button class="control-btn danger" onclick="stopVM()">⏹️ Stop</button>
+                    <button class="control-btn" onclick="cloneVM()">📋 Clone</button>
+                    <button class="control-btn" onclick="takeSnapshot()">📸 Snapshot</button>
+                    <button class="control-btn" onclick="openConsole()">💻 Console</button>
+                </div>
+                
+                <h3 style="margin: 20px 0 10px 0; color: #2d3748;">📊 Performance Metrics</h3>
+                <div class="metrics">
+                    <div class="metric-card">
+                        <div class="metric-value" id="cpuUsage">23%</div>
+                        <div class="metric-label">CPU Usage</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value" id="memUsage">45%</div>
+                        <div class="metric-label">Memory</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value" id="diskUsage">67%</div>
+                        <div class="metric-label">Disk I/O</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value" id="networkUsage">12MB/s</div>
+                        <div class="metric-label">Network</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel network-topology">
+                <h2>🌐 Network Topology</h2>
+                <div class="topology-canvas" id="topologyCanvas">
+                    <div class="node vm" onclick="selectNode('vm')" title="Web Server VM">VM1</div>
+                    <div class="node load-balancer" onclick="selectNode('lb')" title="Load Balancer">LB</div>
+                    <div class="node database" onclick="selectNode('db')" title="Database Server">DB</div>
+                    <div class="node internet" onclick="selectNode('internet')" title="Internet Gateway">WAN</div>
+                    
+                    <div class="connection active" style="top: 90px; left: 180px; width: 120px;"></div>
+                    <div class="connection active" style="top: 90px; left: 380px; width: 120px;"></div>
+                    <div class="connection" style="top: 130px; left: 280px; width: 100px; transform: rotate(45deg);"></div>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>⚡ Quick Deploy</h2>
+                <div class="config-form">
+                    <div class="form-group">
+                        <label>VM Template</label>
+                        <select id="vmTemplate">
+                            <option>Ubuntu 22.04 LTS</option>
+                            <option>CentOS 8</option>
+                            <option>Windows Server 2022</option>
+                            <option>Docker Container Host</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Instance Size</label>
+                        <select id="instanceSize">
+                            <option>t3.micro (1 vCPU, 1GB RAM)</option>
+                            <option>t3.small (1 vCPU, 2GB RAM)</option>
+                            <option>t3.medium (2 vCPU, 4GB RAM)</option>
+                            <option>t3.large (2 vCPU, 8GB RAM)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>VM Name</label>
+                        <input type="text" id="vmName" placeholder="my-new-server" />
+                    </div>
+                    <button class="control-btn success" onclick="deployVM()" style="margin-top: 10px;">🚀 Deploy VM</button>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>💻 System Terminal</h2>
+                <div class="terminal" id="terminal">
+                    <div class="terminal-line"><span class="terminal-prompt">root@cloudvm-manager:~$</span> systemctl status nginx</div>
+                    <div class="terminal-line">● nginx.service - A high performance web server</div>
+                    <div class="terminal-line">   Active: active (running) since Mon 2024-01-15 10:30:22 UTC</div>
+                    <div class="terminal-line">   Memory: 45.2M</div>
+                    <div class="terminal-line"><span class="terminal-prompt">root@cloudvm-manager:~$</span> docker ps</div>
+                    <div class="terminal-line">CONTAINER ID   IMAGE     STATUS      PORTS</div>
+                    <div class="terminal-line">a1b2c3d4e5f6   nginx     Up 2 hours  80:80/tcp</div>
+                    <div class="terminal-line"><span class="terminal-prompt">root@cloudvm-manager:~$</span> <span id="cursor">_</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedVM = 'web-server-01';
+        let isTerminalActive = false;
+        
+        // VM Management Functions
+        function selectVM(vmId) {
+            selectedVM = vmId;
+            document.querySelectorAll('.vm-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            document.querySelector(`[data-vm="${vmId}"]`).classList.add('active');
+            updateMetrics();
+            addTerminalLog(`Selected VM: ${vmId}`);
+        }
+        
+        function startVM() {
+            const vmElement = document.querySelector(`[data-vm="${selectedVM}"]`);
+            const statusElement = vmElement.querySelector('.vm-status');
+            statusElement.textContent = 'Starting...';
+            statusElement.className = 'vm-status';
+            statusElement.style.background = '#fbb6ce';
+            statusElement.style.color = '#97266d';
+            
+            setTimeout(() => {
+                statusElement.textContent = 'Running';
+                statusElement.className = 'vm-status status-running';
+                statusElement.style.background = '';
+                statusElement.style.color = '';
+                addTerminalLog(`VM ${selectedVM} started successfully`);
+                updateMetrics();
+            }, 2000);
+        }
+        
+        function stopVM() {
+            const vmElement = document.querySelector(`[data-vm="${selectedVM}"]`);
+            const statusElement = vmElement.querySelector('.vm-status');
+            statusElement.textContent = 'Stopping...';
+            statusElement.className = 'vm-status';
+            statusElement.style.background = '#fbb6ce';
+            statusElement.style.color = '#97266d';
+            
+            setTimeout(() => {
+                statusElement.textContent = 'Stopped';
+                statusElement.className = 'vm-status status-stopped';
+                statusElement.style.background = '';
+                statusElement.style.color = '';
+                addTerminalLog(`VM ${selectedVM} stopped`);
+                updateMetrics();
+            }, 1500);
+        }
+        
+        function restartVM() {
+            addTerminalLog(`Restarting VM ${selectedVM}...`);
+            stopVM();
+            setTimeout(() => {
+                startVM();
+            }, 2000);
+        }
+        
+        function cloneVM() {
+            const vmName = prompt('Enter name for cloned VM:', `${selectedVM}-clone`);
+            if (vmName) {
+                addTerminalLog(`Creating clone: ${vmName}`);
+                setTimeout(() => {
+                    addTerminalLog(`Clone ${vmName} created successfully`);
+                }, 3000);
+            }
+        }
+        
+        function takeSnapshot() {
+            const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+            const snapshotName = `${selectedVM}-snapshot-${timestamp}`;
+            addTerminalLog(`Creating snapshot: ${snapshotName}`);
+            setTimeout(() => {
+                addTerminalLog(`Snapshot created: ${snapshotName}`);
+            }, 2000);
+        }
+        
+        function openConsole() {
+            addTerminalLog(`Opening console for ${selectedVM}...`);
+            addTerminalLog(`Connected to ${selectedVM} console`);
+            addTerminalLog(`Ubuntu 22.04.1 LTS ${selectedVM} tty1`);
+            addTerminalLog(`${selectedVM} login: _`);
+        }
+        
+        function deployVM() {
+            const template = document.getElementById('vmTemplate').value;
+            const size = document.getElementById('instanceSize').value;
+            const name = document.getElementById('vmName').value || 'new-vm';
+            
+            addTerminalLog(`Deploying new VM: ${name}`);
+            addTerminalLog(`Template: ${template}`);
+            addTerminalLog(`Size: ${size}`);
+            addTerminalLog(`Provisioning resources...`);
+            
+            setTimeout(() => {
+                addTerminalLog(`VM ${name} deployed successfully`);
+                addTerminalLog(`IP assigned: 10.0.1.${Math.floor(Math.random() * 90) + 40}`);
+            }, 4000);
+        }
+        
+        function selectNode(nodeType) {
+            const nodeNames = {
+                'vm': 'Web Server VM',
+                'lb': 'Load Balancer',
+                'db': 'Database Server',
+                'internet': 'Internet Gateway'
+            };
+            addTerminalLog(`Selected network node: ${nodeNames[nodeType]}`);
+        }
+        
+        function addTerminalLog(message) {
+            const terminal = document.getElementById('terminal');
+            const cursor = document.getElementById('cursor');
+            const newLine = document.createElement('div');
+            newLine.className = 'terminal-line';
+            newLine.innerHTML = `<span class="terminal-prompt">root@cloudvm-manager:~$</span> ${message}`;
+            terminal.insertBefore(newLine, cursor.parentElement);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+        
+        function updateMetrics() {
+            const isRunning = document.querySelector(`[data-vm="${selectedVM}"] .vm-status`).textContent === 'Running';
+            
+            if (isRunning) {
+                document.getElementById('cpuUsage').textContent = Math.floor(Math.random() * 80 + 10) + '%';
+                document.getElementById('memUsage').textContent = Math.floor(Math.random() * 70 + 20) + '%';
+                document.getElementById('diskUsage').textContent = Math.floor(Math.random() * 90 + 5) + '%';
+                document.getElementById('networkUsage').textContent = Math.floor(Math.random() * 50 + 1) + 'MB/s';
+            } else {
+                document.getElementById('cpuUsage').textContent = '0%';
+                document.getElementById('memUsage').textContent = '0%';
+                document.getElementById('diskUsage').textContent = '0%';
+                document.getElementById('networkUsage').textContent = '0MB/s';
+            }
+        }
+        
+        // Initialize event listeners
+        document.querySelectorAll('.vm-item').forEach(item => {
+            item.addEventListener('click', () => {
+                selectVM(item.dataset.vm);
+            });
+        });
+        
+        // Simulate real-time updates
+        setInterval(() => {
+            if (document.querySelector(`[data-vm="${selectedVM}"] .vm-status`).textContent === 'Running') {
+                updateMetrics();
+            }
+        }, 5000);
+        
+        // Cursor blinking animation
+        setInterval(() => {
+            const cursor = document.getElementById('cursor');
+            cursor.style.opacity = cursor.style.opacity === '0' ? '1' : '0';
+        }, 500);
+        
+        // Initialize
+        updateMetrics();
+    </script>
+</body>
+</html>
